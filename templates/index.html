@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>S.H.I.E.L.D. SURVEILLANCE // WEAPON DETECTION</title>
+    <style>
+        :root {
+            --bg-color: #050505;
+            --panel-bg: #0a0f0a;
+            --text-main: #00ff41; /* Hacker Green */
+            --text-alert: #ff0000;
+            --border-color: #333;
+            --grid-line: rgba(0, 255, 65, 0.05);
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: 'Courier New', Courier, monospace;
+            margin: 0;
+            padding: 20px;
+            overflow: hidden;
+            background-image: 
+                linear-gradient(var(--grid-line) 1px, transparent 1px),
+                linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        /* --- HEADER --- */
+        .header {
+            border-bottom: 2px solid var(--text-main);
+            padding-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+        .title-box h1 { margin: 0; font-size: 24px; letter-spacing: 4px; }
+        .title-box span { font-size: 12px; color: #888; }
+        .status-box { text-align: right; }
+        .blink { animation: blinker 2s linear infinite; }
+        @keyframes blinker { 50% { opacity: 0; } }
+
+        /* --- MAIN LAYOUT --- */
+        .main-container {
+            display: flex;
+            gap: 20px;
+            height: 80vh;
+        }
+
+        /* LEFT PANEL: VIDEO FEED */
+        .video-panel {
+            flex: 3;
+            background: var(--panel-bg);
+            border: 1px solid var(--text-main);
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 0 15px rgba(0, 255, 65, 0.1);
+            overflow: hidden;
+        }
+        
+        /* The Image Display (Hidden initially) */
+        #display-image {
+            max-width: 100%;
+            max-height: 100%;
+            display: none;
+            border: 1px solid #333;
+            z-index: 2; /* Sit on top of video */
+            position: relative;
+        }
+
+        /* BACKGROUND VIDEO PLAYER */
+        #background-video {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            z-index: 0;
+            opacity: 0.6; /* Slight transparency for HUD effect */
+            /*filter: grayscale(100%) contrast(1.2);*/ /* Black & White Security Look */
+        }
+        
+        /* Static Crosshair */
+        .crosshair {
+            position: absolute;
+            top: 50%; left: 50%;
+            width: 40px; height: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 1;
+        }
+        .crosshair::before, .crosshair::after {
+            content: ''; position: absolute; background: var(--text-alert); opacity: 0.5;
+        }
+        .crosshair::before { top: 19px; left: 0; width: 40px; height: 1px; }
+        .crosshair::after { left: 19px; top: 0; height: 40px; width: 1px; }
+
+        /* RIGHT PANEL: CONTROLS & LOGS */
+        .control-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .threat-display {
+            background: #110000;
+            border: 2px solid var(--text-alert);
+            padding: 20px;
+            text-align: center;
+        }
+        .threat-level {
+            font-size: 36px;
+            font-weight: bold;
+            color: var(--text-alert);
+            text-shadow: 0 0 5px red;
+        }
+
+        .controls {
+            border: 1px solid var(--text-main);
+            padding: 20px;
+            background: var(--panel-bg);
+        }
+        
+        input[type="file"] { display: none; }
+        
+        .upload-btn {
+            background: transparent;
+            border: 1px solid var(--text-main);
+            color: var(--text-main);
+            padding: 12px 20px;
+            cursor: pointer;
+            width: 100%;
+            display: block;
+            text-align: center;
+            font-family: inherit;
+            font-weight: bold;
+            transition: 0.3s;
+            box-sizing: border-box;
+        }
+        .upload-btn:hover {
+            background: rgba(0, 255, 65, 0.2);
+        }
+
+        .logs {
+            flex-grow: 1;
+            background: black;
+            border: 1px solid #333;
+            padding: 10px;
+            font-size: 12px;
+            color: #ccc;
+            overflow-y: auto;
+            font-family: monospace;
+        }
+        .log-entry { margin-bottom: 5px; border-bottom: 1px solid #111; padding-bottom: 2px; }
+        .log-time { color: var(--text-main); margin-right: 10px; }
+        
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #000; }
+        ::-webkit-scrollbar-thumb { background: #333; border: 1px solid #000; }
+
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <div class="title-box">
+            <h1>TACTICAL EYE v4.0</h1>
+            <span>ENSEMBLE WEAPON DETECTION SYSTEM // CLASSIFIED</span>
+        </div>
+        <div class="status-box">
+            <div id="clock">00:00:00</div>
+            <div style="color: var(--text-main);">SYSTEM STATUS: <span class="blink">ONLINE</span></div>
+        </div>
+    </div>
+
+    <div class="main-container">
+        
+        <div class="video-panel">
+            <video id="background-video" autoplay muted playsinline></video>
+
+            <div class="crosshair"></div> 
+            
+            <img id="display-image" src="" alt="Surveillance Feed">
+        </div>
+
+        <div class="control-panel">
+            <div class="threat-display">
+                <div style="font-size: 12px; letter-spacing: 2px; margin-bottom: 5px;">CURRENT THREAT LEVEL</div>
+                <div class="threat-level" id="threat-level-text">LOW</div>
+                <div style="font-size: 10px; margin-top: 10px; opacity: 0.7;">AI CONFIDENCE: 99.4%</div>
+            </div>
+
+            <div class="controls">
+                <label class="upload-btn">
+                    UPLOAD SOURCE FILE
+                    <input type="file" id="imageInput" accept="image/*">
+                </label>
+                <div style="margin-top: 10px; font-size: 10px; color: #666; text-align: center;">
+                    SECURE UPLOAD // ENCRYPTED
+                </div>
+            </div>
+
+            <div class="logs" id="system-logs">
+                <div class="log-entry"><span class="log-time">SYS</span> Core services initialized.</div>
+                <div class="log-entry"><span class="log-time">SYS</span> Accessing secure video feed...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. VIDEO LOOPING LOGIC ---
+        const videoPlayer = document.getElementById('background-video');
+        
+        // =================================================================
+        // UPDATE THESE FILENAMES TO MATCH YOUR FILES IN static/videos/
+        // =================================================================
+        const videoPlaylist = [
+            "/static/videos/video2.mp4", 
+            "/static/videos/video.mp4"
+        ];
+        
+        let currentVideoIdx = 0;
+
+        function playNextVideo() {
+            if (videoPlaylist.length === 0) return;
+            
+            videoPlayer.src = videoPlaylist[currentVideoIdx];
+            
+            videoPlayer.play().then(() => {
+                 // Optional: Log video change
+                 // addLog(`FEED: Switched to Cam-${currentVideoIdx + 1}`);
+            }).catch(e => {
+                 console.warn("Autoplay blocked. User interaction needed.");
+            });
+
+            currentVideoIdx = (currentVideoIdx + 1) % videoPlaylist.length;
+        }
+
+        videoPlayer.addEventListener('ended', playNextVideo);
+
+        // Start loop
+        if (videoPlaylist.length > 0) {
+             playNextVideo();
+        }
+
+        // --- 2. CLOCK & LOGS ---
+        setInterval(() => {
+            const now = new Date();
+            document.getElementById('clock').innerText = now.toLocaleTimeString('en-US', {hour12: false});
+        }, 1000);
+
+        function addLog(message, isAlert=false) {
+            const logs = document.getElementById('system-logs');
+            const entry = document.createElement('div');
+            entry.className = 'log-entry';
+            const time = new Date().toLocaleTimeString('en-US', {hour12: false, hour: '2-digit', minute: '2-digit', second: '2-digit'});
+            const colorStyle = isAlert ? 'color: var(--text-alert); font-weight: bold;' : '';
+            entry.innerHTML = `<span class="log-time">${time}</span> <span style="${colorStyle}">${message}</span>`;
+            logs.appendChild(entry);
+            logs.scrollTop = logs.scrollHeight;
+        }
+
+        // --- 3. IMAGE UPLOAD HANDLING ---
+        const fileInput = document.getElementById('imageInput');
+        const displayImg = document.getElementById('display-image');
+        const threatText = document.getElementById('threat-level-text');
+
+        fileInput.addEventListener('change', async function() {
+            if (this.files && this.files[0]) {
+                addLog(`INTERRUPT: Analyzing uploaded footage...`);
+                
+                // PAUSE BACKGROUND VIDEO
+                videoPlayer.pause();
+                videoPlayer.style.display = 'none'; // Hide video layer
+                
+                // SHOW IMAGE
+                const reader = new FileReader();
+                reader.onload = (e) => { 
+                    displayImg.src = e.target.result; 
+                    displayImg.style.display = 'block'; 
+                }
+                reader.readAsDataURL(this.files[0]);
+
+                // SEND TO SERVER
+                const formData = new FormData();
+                formData.append('image', this.files[0]);
+
+                try {
+                    const response = await fetch('/detect', { method: 'POST', body: formData });
+                    const data = await response.json();
+                    
+                    if (data.status === 'success') {
+                        // Display Result
+                        displayImg.src = 'data:image/jpeg;base64,' + data.image;
+
+                        if (data.threat_count > 0) {
+                            threatText.innerText = "CRITICAL";
+                            threatText.style.color = "red";
+                            addLog(`⚠️ ALERT: ${data.threat_count} THREAT(S) CONFIRMED`, true);
+                        } else {
+                            threatText.innerText = "SAFE";
+                            threatText.style.color = "#00ff41";
+                            addLog("ANALYSIS RESULT: Target clean.");
+                        }
+                    } else {
+                        addLog("ERROR: Server analysis failed.", true);
+                    }
+                } catch (error) {
+                    addLog("ERROR: Network timeout.", true);
+                }
+            }
+        });
+    </script>
+</body>
+</html>
